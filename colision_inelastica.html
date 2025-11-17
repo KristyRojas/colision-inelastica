@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    <title>Laboratorio VR - Colisiones Inelásticas</title>
+    <style>
+        body {
+            background-color: #afabab;
+        }
+        #panel-control {
+            position: fixed;
+            top: 24px;
+            left: 24px;
+            background: #fff;
+            padding: 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px #888;
+            z-index: 9999;
+        }
+        .control-group {
+            margin-bottom: 10px;
+        }
+        .control-group label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 5px;
+        }
+        .control-group input {
+            width: 80px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .btn-group button {
+            padding: 5px 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        #btn-encender {
+            background-color: #4CC3D9;
+            color: white;
+        }
+        #btn-detener {
+            background-color: #FF6666;
+            color: white;
+        }
+        #btn-reiniciar {
+            background-color: #FFCC00;
+            color: black;
+        }
+        
+        #btn-exportar {
+            background-color: #7BC043;
+            color: white;
+        }
+    </style>
+    <!-- En la sección <head> de tu HTML, actualiza estas líneas: -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-style@0.8.13/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<!-- En el <head> reemplaza las librerías XLSX con estas versiones: -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+</head>
+<body>
+    <!-- Panel de control para colisiones inelásticas -->
+    <div id="panel-control">
+        <h3>Colisiones Inelásticas</h3>
+        
+        <div class="control-group">
+            <label for="masa1">Masa Carrito 1 (kg):</label>
+            <input id="masa1" type="number" min="0.1" step="0.1" value="0.5">
+        </div>
+        
+        <div class="control-group">
+            <label for="masa2">Masa Carrito 2 (kg):</label>
+            <input id="masa2" type="number" min="0.1" step="0.1" value="0.5">
+        </div>
+        
+        <div class="control-group">
+            <label for="velocidad">Velocidad Inicial (m/s):</label>
+            <input id="velocidad" type="number" min="0.1" step="0.1" value="1.0">
+        </div>
+
+        <div class="btn-group">
+          
+            <button id="btn-encender">Encender</button>
+            <button id="btn-detener">Detener</button>
+            <button id="btn-reiniciar">Reiniciar</button> 
+
+            <button id="btn-exportar">Exportar Excel</button>
+        </div>
+
+    </div>
+
+    <canvas id="grafico-colisiones" width="400" height="300" style="display: none;"></canvas>
+    
+    <a-scene>
+        <a-assets>
+            <img id="piso" src="Imagenes/piso2.jpg">
+            <a-asset-item id="modeloriel" src="modelos/soportemru.glb"></a-asset-item>
+            <a-asset-item id="modelocarrito" src="modelos/carrito1.glb"></a-asset-item>
+            <a-asset-item id="modelocarrito2" src="modelos/carrito2.glb"></a-asset-item>
+            <a-asset-item id="modelomaquina" src="modelos\maquina_de_aire.glb"></a-asset-item>
+            <a-asset-item id="modelo-vernier" src="modelos\vernier.glb"></a-asset-item>
+            <a-asset-item id="estante" src="modelos/estantemru.glb"></a-asset-item>
+            <a-asset-item id="ventana" src="modelos/ventana1.glb"></a-asset-item>
+            <a-asset-item id="modelo-docente" src="modelos\inge.glb"></a-asset-item>
+            <a-asset-item id="modeloPuerta" src="modelos/puerta.glb"></a-asset-item>
+            <a-asset-item id="modelomesa" src="modelos/mesa.glb"></a-asset-item>
+            <a-asset-item id="modelosilla" src="modelos/silla.glb"></a-asset-item>
+            <a-asset-item id="componentes1" src="modelos/L.F. Sensor de aceleracion.glb"></a-asset-item>
+        </a-assets>
+
+        <!-- Paredes-->
+        <a-box color="#cccccc" width="80" height="30" depth="0.2" position="30.824 6 -90" scale="1.220 1.000 1.000"></a-box><!-- arriba-->
+        <a-box color="#cccccc" width="80" height="30" depth="0.2" position="30.824 6 30" scale="1.220 1.000 1.000"></a-box><!-- abajo-->
+        <a-box color="#cccccc" width="0.2" height="30" depth="120" position="79.052 6 -30" ></a-box><!-- derecha-->
+        <a-box color="#cccccc" width="0.2" height="30" depth="120" position="-17.5 6 -30"></a-box><!-- izquierda-->
+        
+        <!-- Piso-->
+        <a-plane
+        rotation="-90 0 0"
+        position="30.321 -8 -34.952"
+        src="#piso"
+        scale="1.240 1.100 1.000"
+        width="80"
+        height="120"
+        repeat="4 4"
+        ></a-plane>
+        
+        <!-- Puertas-->
+        <a-entity 
+         gltf-model="#modeloPuerta"
+         position="4.610 2.792 29.769"
+         scale="9.5 11 5">
+         </a-entity>
+         <a-entity 
+         gltf-model="#modeloPuerta"
+         position="-5.207 2.792 29.769"
+         scale="9.5 11 5">
+         </a-entity>
+         
+         <!-- sillas-->
+         <a-entity 
+         gltf-model="#modelosilla"
+         position="-2.206 -4.080 -11.908"
+         scale="4 4 4">
+         </a-entity>
+         <a-entity 
+         gltf-model="#modelosilla"
+         position="4.623 -4.080 -11.908"
+         scale="4 4 4">
+         </a-entity>
+         <a-entity 
+         gltf-model="#modelosilla"
+         position="44.564 -4.080 -11.908"
+         scale="4 4 4">
+         </a-entity>
+         <a-entity 
+         gltf-model="#modelosilla"
+         position="51.804 -4.080 -11.908"
+         scale="4 4 4">
+         </a-entity>
+         <a-entity 
+         gltf-model="#modelosilla"
+         position="-2.206 -4.080 -37.934"
+         scale="4 4 4">
+         </a-entity>
+         <a-entity 
+         gltf-model="#modelosilla"
+         position="4.623 -4.080 -37.934"
+         scale="4 4 4">
+         </a-entity>
+         <a-entity 
+         gltf-model="#modelosilla"
+         position="44.564 -4.080 -37.934"
+         scale="4 4 4">
+         </a-entity>
+         <a-entity 
+         gltf-model="#modelosilla"
+         position="51.804 -4.080 -37.934"
+         scale="4 4 4">
+         </a-entity>
+         
+        <!-- AVATAR DOCENTE -->
+       <a-entity id="docente-avatar" gltf-model="#modelo-docente" scale="14 14 14" position="68.416 -2 22" rotation="0 90 0"></a-entity>
+
+      <!-- PANEL DE DIÁLOGO -->
+      <a-entity id="panel-dialogo" position="60.259 8 29.5" rotation="0 180 0">
+        <a-plane width="22" height="13" color="#222"></a-plane>
+        <a-text id="texto-dialogo" value="Hola, ¿ en que puedo ayudarte ?" color="#FFF" position="0 0 0.01" width="20" align="center"></a-text>
+      </a-entity>
+
+      <a-entity id="boton-docente" position="59.915 5 29.5" rotation="0 180 0">
+        <a-box width="5" height="2" depth="2" color="#00CFFF"></a-box>
+        <a-text value="Hablar con el Ingeniero" align="center" color="#000000" position="0 0 1.2" rotation="0 0 0" width="10"></a-text>
+      </a-entity>
+
+      <!-- PANEL DE PREGUNTAS -->
+      <a-entity id="panel-preguntas" position="78.649 5 20" rotation="0 270 0" visible="false">
+        <a-plane width="15" height="18" color="#ffffff" opacity="0.9"></a-plane>
+
+        <a-text value="Selecciona una pregunta :" position="0 0.7 0.01" align="center" width="2" color="#000"></a-text>
+
+        <a-entity id="opcion1" question-id="1" position="0 5 0.02">
+          <a-plane width="12" height="2.5" color="#EEE" opacity="0.8"></a-plane>
+          <a-text value="¿Que es un choque inelastico?" align="center" width="15" color="#000" position="0 0 0.01"></a-text>
+        </a-entity>
+
+        <a-entity id="opcion2" question-id="2" position="0 2 0.02">
+          <a-plane width="12" height="2.5" color="#EEE" opacity="0.8"></a-plane>
+          <a-text value="¿Como se calcula la velocidad final?" align="center" width="15" color="#000" position="0 0 0.01"></a-text>
+        </a-entity>
+
+        <a-entity id="opcion3" question-id="3" position="0 -1 0.02">
+          <a-plane width="12" height="2.5" color="#EEE" opacity="0.8"></a-plane>
+          <a-text value="¿Por que no se conserva la energia?" align="center" width="15" color="#000" position="0 0 0.01"></a-text>
+        </a-entity>
+
+        <a-entity id="opcion4" question-id="4" position="0 -4 0.02">
+          <a-plane width="12" height="2.5" color="#EEE" opacity="0.8"></a-plane>
+          <a-text value="¿Que representa la grafica?"  align="center" width="15" color="#000" position="0 0 0.01"></a-text>
+        </a-entity>
+
+        <a-entity id="opcionSalir" question-id="exit" position="0 -7 0.02">
+          <a-plane width="12" height="2.5" color="#DDD" opacity="0.8"></a-plane>
+          <a-text value="Esta bien, gracias Inge" align="center" width="15" color="#666" position="0 0 0.01"></a-text>
+        </a-entity>
+      </a-entity>
+        
+        <!-- MESAS-->
+         <a-entity
+         gltf-model="#modelomesa" 
+         scale="9 5 8"
+         position="0.759 -5.366 -2">
+         </a-entity>
+         <a-entity
+         gltf-model="#modelomesa" 
+         scale="9 5 8"
+         position="0.759 -5.263 -26.163">
+         </a-entity>
+         <a-entity
+         gltf-model="#modelomesa" 
+         scale="9 5 8"
+         position="0.759 -5.263 -53.931">
+         </a-entity>
+         <a-entity
+         gltf-model="#modelomesa" 
+         scale="9 5 8"
+         position="46.643 -5.263 -2">
+         </a-entity>
+         <a-entity
+         gltf-model="#modelomesa" 
+         scale="9 5 8"
+         position="46.643 -5.263 -53.931">
+         </a-entity>
+         <a-entity
+         gltf-model="#modelomesa" 
+         scale="9 5 8"
+         position="46.643 -5.263 -26.163">
+         </a-entity>
+         
+         <!-- barraroja-->
+        <a-box
+        color="#F63030"
+        width="12"
+        height="0.6"
+        depth="0.6"
+        position="0 -2.1 -2"
+        >
+        </a-box>
+        <a-box
+        color="#111111"
+        width="12"
+        height="0.61"
+        depth="0.61"
+        position="0 -2.1 -2"
+        wireframe="true"
+        >
+        </a-box> 
+        <!-- cajitasblancascon borde negro-->
+        <a-box
+        color="#000000"
+        width="0.41"
+        height="0.41"
+        depth="0.41"
+        position="-5.5 -2.6 -2"
+        wireframe="true">
+        </a-box>
+        <a-box
+        color="#cdcdcd"
+        width="0.4"
+        height="0.4"
+        depth="0.4"
+        position="-5.5 -2.6 -2">
+        </a-box>
+        <a-box
+        color="#000000"
+        width="0.41"
+        height="0.41"
+        depth="0.41"
+        position="5.5 -2.6 -2"
+        wireframe="true">
+        </a-box>
+        <a-box
+        color="#cdcdcd"
+        width="0.4"
+        height="0.4"
+        depth="0.4"
+        position="5.5 -2.6 -2">
+        </a-box>
+         
+         <!-- barraroja-->
+        <a-box
+        color="#F63030"
+        width="12"
+        height="0.6"
+        depth="0.6"
+        position="0 -2.1 -26.030"
+        >
+        </a-box>
+        <a-box
+        color="#111111"
+        width="12"
+        height="0.61"
+        depth="0.61"
+        position="0 -2.1 -26.030"
+        wireframe="true"
+        >
+        </a-box> 
+        <!-- cajitasblancascon borde negro-->
+        <a-box
+        color="#000000"
+        width="0.41"
+        height="0.41"
+        depth="0.41"
+        position="-5.5 -2.6 -26.030"
+        wireframe="true">
+        </a-box>
+        <a-box
+        color="#cdcdcd"
+        width="0.4"
+        height="0.4"
+        depth="0.4"
+        position="-5.5 -2.6 -26.030">
+        </a-box>
+        <a-box
+        color="#000000"
+        width="0.41"
+        height="0.41"
+        depth="0.41"
+        position="5.5 -2.6 -26.030"
+        wireframe="true">
+        </a-box>
+        <a-box
+        color="#cdcdcd"
+        width="0.4"
+        height="0.4"
+        depth="0.4"
+        position="5.5 -2.6 -26.030">
+        </a-box>
+        
+        <!-- barraroja-->
+        <a-box
+        color="#F63030"
+        width="12"
+        height="0.6"
+        depth="0.6"
+        position="46.767 -2.1 -2"
+        >
+        </a-box>
+        <a-box
+        color="#111111"
+        width="12"
+        height="0.61"
+        depth="0.61"
+        position="46.767 -2.1 -2"
+        wireframe="true"
+        >
+        </a-box> 
+        <!-- cajitasblancascon borde negro-->
+        <a-box
+        color="#000000"
+        width="0.41"
+        height="0.41"
+        depth="0.41"
+        position="41.4 -2.6 -2"
+        wireframe="true">
+        </a-box>
+        <a-box
+        color="#cdcdcd"
+        width="0.4"
+        height="0.4"
+        depth="0.4"
+        position="41.4 -2.6 -2">
+        </a-box>
+        <a-box
+        color="#000000"
+        width="0.41"
+        height="0.41"
+        depth="0.41"
+        position="52.4 -2.6 -2"
+        wireframe="true">
+        </a-box>
+        <a-box
+        color="#cdcdcd"
+        width="0.4"
+        height="0.4"
+        depth="0.4"
+        position="52.4 -2.6 -2">
+        </a-box>
+        
+        <!-- barraroja-->
+        <a-box
+        color="#F63030"
+        width="12"
+        height="0.6"
+        depth="0.6"
+        position="46.767 -2.1 -26.030"
+        >
+        </a-box>
+        <a-box
+        color="#111111"
+        width="12"
+        height="0.61"
+        depth="0.61"
+        position="46.767 -2.1 -26.030"
+        wireframe="true"
+        >
+        </a-box> 
+        <!-- cajitasblancascon borde negro-->
+        <a-box
+        color="#000000"
+        width="0.41"
+        height="0.41"
+        depth="0.41"
+        position="41.4 -2.6 -26.030"
+        wireframe="true">
+        </a-box>
+        <a-box
+        color="#cdcdcd"
+        width="0.4"
+        height="0.4"
+        depth="0.4"
+        position="41.4 -2.6 -26.030">
+        </a-box>
+        <a-box
+        color="#000000"
+        width="0.41"
+        height="0.41"
+        depth="0.41"
+        position="52.4 -2.6 -26.030"
+        wireframe="true">
+        </a-box>
+        <a-box
+        color="#cdcdcd"
+        width="0.4"
+        height="0.4"
+        depth="0.4"
+        position="52.4 -2.6 -26.030">
+        </a-box>
+
+        <!-- plataforma MRU-->
+        <a-entity 
+        gltf-model="#modeloriel" 
+        rotation="0 -180 0"
+        position="0 -1.2 -2" 
+        scale="2.1 2.1 2.1"></a-entity>
+        <a-entity 
+        gltf-model="#modeloriel" 
+        rotation="0 -180 0"
+        position="0 -1.2 -26.030" 
+        scale="2.1 2.1 2.1"></a-entity>
+        <a-entity 
+        gltf-model="#modeloriel" 
+        rotation="0 -180 0"
+        position="46.767 -1.2 -2" 
+        scale="2.1 2.1 2.1"></a-entity>
+        <a-entity 
+        gltf-model="#modeloriel" 
+        rotation="0 -180 0"
+        position="46.767 -1.2 -26.030" 
+        scale="2.1 2.1 2.1"></a-entity>
+        
+        <!-- estante 1-->
+        <a-entity 
+        gltf-model="#estante" 
+        rotation="0 -90 0"
+        position="98.692 -7 0" 
+        scale="1 0.7 1"></a-entity>
+        <!-- estante 2-->
+        <a-entity 
+        gltf-model="#estante" 
+        rotation="0 -90 0"
+        position="98.692 -7 -25" 
+        scale="1 0.7 1"></a-entity>
+        <!-- estante 3-->
+        <a-entity 
+        gltf-model="#estante" 
+        rotation="0 -90 0"
+        position="98.692 -7 -50" 
+        scale="1 0.7 1"></a-entity>
+        <!-- estante 4-->
+        <a-entity 
+        gltf-model="#estante" 
+        rotation="0 -90 0"
+        position="98.692 -7 -75" 
+        scale="1 0.7 1"></a-entity>
+        
+        <!-- componentes-->
+        <a-entity 
+         gltf-model="#componentes1"
+         position="76.005 0 1"
+         scale="2 2 2">
+         </a-entity>
+        <a-entity 
+         gltf-model="#componentes1"
+         position="76.005 0 -2"
+         scale="2 2 2">
+         </a-entity>
+         <a-entity 
+         gltf-model="#componentes1"
+         position="76.005 0 5"
+         scale="2 2 2">
+         </a-entity>
+        <a-entity 
+         gltf-model="#componentes1"
+         position="76.005 0 8"
+         scale="2 2 2">
+         </a-entity>
+
+        <!-- ventana-->
+        <a-entity 
+        gltf-model="#ventana" 
+        rotation="-180 0 0"
+        position="0 15 -90" 
+        scale="6 7 7"></a-entity>
+        <!-- ventana2-->
+        <a-entity 
+        gltf-model="#ventana" 
+        rotation="-180 0 0"
+        position="20 15 -90" 
+        scale="6 7 7"></a-entity>
+        <!-- ventana3-->
+        <a-entity 
+        gltf-model="#ventana" 
+        rotation="-180 0 0"
+        position="40 15 -90" 
+        scale="5 7 7"></a-entity>
+        <!-- ventana3-->
+        <a-entity 
+        gltf-model="#ventana" 
+        rotation="-180 0 0"
+        position="49 15 -90" 
+        scale="5 7 7">
+        </a-entity>
+
+        <!-- maquina de aire MRU-->
+        <a-entity 
+        id="maquinaaire"
+        gltf-model="#modelomaquina" 
+        position="-5.6 -1.5 0" 
+        scale="1.5 2.3 2.3">
+        </a-entity>
+        <a-box color="#502c20"
+        width="2"
+        height="0.4"
+        depth="2"position="-5.6 -2.5 0" >
+        </a-box>     
+        
+        <!-- CARRITOS PARA COLISIONES INELÁSTICAS -->
+        <a-entity 
+        id="carrito1"
+        gltf-model="#modelocarrito" 
+        position="-4 -1 -1.5" 
+        scale="0.55 0.55 0.55"
+        rotation="0 90 0"
+        ></a-entity>
+        
+        <a-entity 
+        id="carrito2"
+        gltf-model="#modelocarrito2" 
+        position="0 -1 -1.5" 
+        scale="0.55 0.55 0.55"
+        rotation="0 90 0"
+        ></a-entity>
+        
+        <!-- VERNIER -->
+        <a-entity id="vernier" position="2 -2.5 1">
+            <a-entity 
+            gltf-model="#modelo-vernier" 
+            rotation="0 270 0"
+            scale="1 1 1"></a-entity>
+            <a-plane 
+            id="pantalla" 
+            width="0.5" 
+            height="0.25" 
+            position="0 0 0.143" 
+            color="#222">
+            <a-text 
+                id="resultado-texto" 
+                value="Resultados: --" 
+                align="center" 
+                color="lime" 
+                width="0.8"
+                position="0 0 0.01">
+            </a-text>
+            </a-plane>
+        </a-entity>
+        
+        <!-- PIZARRÓN -->
+        <a-entity id="pizarron" position="30.291 6 29.5" rotation="-180 0 180">
+            <a-plane width="25" height="15" color="#919191"></a-plane>
+            <a-text id="pizarron-titulo" value="Resultados - Colisiones Inelásticas" color="#000000" position="0.5 6 0.02" align="center" width="23"></a-text>
+            <a-text id="linea1" value="Masa carrito 1: -- kg" color="#000000" position="-11 4 0.02" width="21"></a-text>
+            <a-text id="linea2" value="Masa carrito 2: -- kg" color="#000000" position="-11 2 0.02" width="21"></a-text>
+            <a-text id="linea3" value="Velocidad inicial: -- m/s" color="#000000" position="-11 0 0.02" width="21"></a-text>
+            <a-text id="linea4" value="Velocidad final: -- m/s" color="#000000" position="-11 -2 0.02" width="21"></a-text>
+            <a-text id="linea5" value="Energía perdida: -- J" color="#000000" position="-11 -4 0.02" width="21"></a-text>
+            <a-text id="linea6" value="Momento inicial: -- kg·m/s" color="#000000" position="-11 -6 0.02" width="21"></a-text>
+            <a-text id="linea7" value="Momento final: -- kg·m/s" color="#000000" position="-11 -8 0.01" width="21"></a-text>
+        </a-entity>
+        
+        <!-- GRÁFICA DE COLISIONES -->
+        <a-entity id="pizarra-grafica" position="23.738 6 29.2" rotation="-180 0 180">
+            <a-plane id="grafica-plane" width="10" height="8" color="#ffffff"></a-plane>
+        </a-entity>
+        
+        <a-box
+        color="#502c20"
+        width="0.71"
+        height="15"
+        depth="0.71"
+        position="43.204 6 29.5"
+        ></a-box>
+        <a-box
+        color="#502c20"
+        width="0.71"
+        height="15"
+        depth="0.71"
+        position="17.792 6 29.5"
+        ></a-box>
+        <a-box
+        color="#502c20"
+        width="0.71"
+        height="25.5"
+        depth="0.71"
+        position="30.689 -1.5 29.5"
+        rotation="-90 -90 0"
+        ></a-box>
+        <a-box
+        color="#502c20"
+        width="0.71"
+        height="25.5"
+        depth="0.71"
+        position="30.689 13.5 29.5"
+        rotation="-90 -90 0"
+        ></a-box>
+        
+        <!-- Botones 3D-->
+        <a-box id="boton-encender-3d" position="-5 -1.5 0" width="0.5" height="0.5" rotation ="0 90 0" depth="0.5" color="#4CC3D9"></a-box>
+        <a-box id="boton-reiniciar-3d" position="-17.1 2 -4" width="3" height="3" rotation="0 270 0" depth="0.5" color="#FFCC00"></a-box>
+        <a-text value="Reiniciar" position="-17.1 0 -4" align="center" rotation="0 -270 0" color="black" width="10"></a-text>
+        <a-box id="boton-detener-3d" position="-17.1 2 2" width="3" height="3" rotation="0 270 0" depth="0.5" color="#FF6666"></a-box>
+        <a-text value="Detener" position="-17.1 0 2" align="center" rotation="0 -270 0" color="black" width="10"></a-text>
+
+        <!-- Cámara con cursor -->
+        <a-entity position="0 1.6 0">
+            <a-entity 
+                camera 
+                look-controls 
+                wasd-controls 
+                position="0 0 0">
+                <a-cursor></a-cursor>
+            </a-entity>
+        </a-entity>
+        
+        <!-- Escenario-->
+        <a-light type="ambient" color="#FFFFFF" intensity="0.6"></a-light>
+        <a-light type="directional" color="#FFFFFF" intensity="1.5" position="0 -6 -6"></a-light>
+        <a-light type="directional" color="#FFFFFF" intensity="0.5" position="0 10 10"></a-light>
+        <a-sky color="#ddddff"></a-sky>
+
+        <!-- BOTÓN EXPORTAR EN 3D -->
+        <a-box id="boton-exportar-3d" position="-17.1 2 6" width="3" height="3" rotation="0 270 0" depth="0.5" color="#7BC043"></a-box>
+        <a-text value="Exportar Excel" position="-17.1 0 6" align="center" rotation="0 -270 0" color="black" width="10"></a-text>
+
+
+        
+    </a-scene>
+
+
+    
+    <script>
+        // Variables globales para colisiones inelásticas
+        let animacionActiva = false;
+        let masa1 = 0.5;
+        let masa2 = 0.5;
+        let velocidadInicial = 1.0;
+        let datosExperimento = null;
+// Función principal unificada - REEMPLAZA TODO EL CÓDIGO DE exportarAExcel
+async function exportarAExcel() {
+    if (!datosExperimento) {
+        alert("Primero debes realizar un experimento para exportar los datos.");
+        return;
+    }
+
+    try {
+        console.log('🔄 Generando Excel profesional para colisiones inelásticas...');
+
+        // Crear workbook
+        const wb = XLSX.utils.book_new();
+        
+        // ==================== HOJA PORTADA ====================
+        const portadaData = [
+            ["LABORATORIO VIRTUAL DE FÍSICA", "", "", "", ""],
+            ["", "", "", "", ""],
+            ["INFORME CIENTÍFICO - COLISIONES INELÁSTICAS", "", "", "", ""],
+            ["", "", "", "", ""],
+            ["DATOS DEL EXPERIMENTO", "", "", "", ""],
+            ["Fecha:", new Date().toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }), "", "Hora:", new Date().toLocaleTimeString()],
+            ["Tipo de Colisión:", "INELÁSTICA PERFECTA", "", "Coeficiente Restitución:", "e = 0"],
+            ["", "", "", "", ""],
+            ["🎯 CARACTERÍSTICAS DE COLISIÓN INELÁSTICA", "", "", "", ""],
+            ["• Los cuerpos quedan UNIDOS después del choque", "", "", "", ""],
+            ["• Coeficiente de restitución: e = 0", "", "", "", ""],
+            ["• Momento lineal: SE CONSERVA", "", "", "", ""],
+            ["• Energía cinética: NO SE CONSERVA", "", "", "", ""],
+            ["• Velocidad final común: vf = (m₁v₁ + m₂v₂)/(m₁ + m₂)", "", "", "", ""],
+            ["", "", "", "", ""],
+            ["RESUMEN EJECUTIVO", "", "", "", ""],
+            ["Parámetro", "Valor", "Unidad", "Estado", "Interpretación"],
+            ["Masa Total del Sistema", datosExperimento.masaTotal, "kg", "✅", "Suma de masas de ambos carritos"],
+            ["Velocidad Inicial", datosExperimento.v1i, "m/s", "⚡", "Velocidad del carrito 1 antes del choque"],
+            ["Velocidad Final", datosExperimento.vf.toFixed(4), "m/s", "🎯", "Velocidad común después de la colisión"],
+            ["Energía Total Inicial", datosExperimento.ecTotalInicial.toFixed(4), "J", "📊", "Energía cinética del sistema antes"],
+            ["Energía Total Final", datosExperimento.ecTotalFinal.toFixed(4), "J", "📊", "Energía cinética del sistema después"],
+            ["Energía Perdida", datosExperimento.energiaPerdida.toFixed(4), "J", "📉", "Energía disipada en la colisión"],
+            ["Momento Total Inicial", datosExperimento.momentoTotalInicial.toFixed(4), "kg·m/s", "✅", "Cantidad de movimiento inicial"],
+            ["Momento Total Final", datosExperimento.momentoTotalFinal.toFixed(4), "kg·m/s", "✅", "Cantidad de movimiento final"],
+            ["% Energía Conservada", datosExperimento.porcentajeEnergiaConservada + "%", "", "📈", "Eficiencia energética del sistema"],
+            ["% Energía Perdida", datosExperimento.porcentajeEnergiaPerdida + "%", "", "📉", "Energía disipada en forma de calor/sonido"],
+            ["Velocidad Centro Masa", datosExperimento.vcm.toFixed(4), "m/s", "🎯", "Velocidad constante del centro de masa"]
+        ];
+
+        const wsPortada = XLSX.utils.aoa_to_sheet(portadaData);
+        
+        // Aplicar merges
+        wsPortada['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } },
+            { s: { r: 2, c: 0 }, e: { r: 2, c: 4 } },
+            { s: { r: 4, c: 0 }, e: { r: 4, c: 4 } },
+            { s: { r: 8, c: 0 }, e: { r: 8, c: 4 } },
+            { s: { r: 15, c: 0 }, e: { r: 15, c: 4 } }
+        ];
+
+        // Configurar anchos de columnas
+        wsPortada['!cols'] = [
+            { width: 25 }, { width: 15 }, { width: 10 }, { width: 12 }, { width: 35 }
+        ];
+
+        XLSX.utils.book_append_sheet(wb, wsPortada, "🏠 Portada");
+
+        // ==================== HOJA DATOS EXPERIMENTALES ====================
+        const datosData = [
+            ["DATOS EXPERIMENTALES - ANÁLISIS COMPARATIVO", "", "", "", ""],
+            ["", "", "", "", ""],
+            ["CONDICIONES INICIALES (ANTES DEL CHOQUE)", "", "", "", ""],
+            ["Parámetro", "Carrito 1", "Carrito 2", "Sistema Total", "Unidad"],
+            ["Masa (m)", datosExperimento.m1, datosExperimento.m2, datosExperimento.masaTotal, "kg"],
+            ["Velocidad (vᵢ)", datosExperimento.v1i, datosExperimento.v2i, "-", "m/s"],
+            ["Momento (pᵢ)", datosExperimento.p1i.toFixed(4), datosExperimento.p2i.toFixed(4), datosExperimento.momentoTotalInicial.toFixed(4), "kg·m/s"],
+            ["Energía Cinética (ECᵢ)", datosExperimento.ec1i.toFixed(4), datosExperimento.ec2i.toFixed(4), datosExperimento.ecTotalInicial.toFixed(4), "J"],
+            ["", "", "", "", ""],
+            ["RESULTADOS FINALES (DESPUÉS DEL CHOQUE)", "", "", "", ""],
+            ["Parámetro", "Carrito 1", "Carrito 2", "Sistema Total", "Unidad"],
+            ["Velocidad (vƒ)", datosExperimento.vf.toFixed(4), datosExperimento.vf.toFixed(4), "-", "m/s"],
+            ["Cambio Velocidad (Δv)", datosExperimento.dv1.toFixed(4), datosExperimento.dv2.toFixed(4), "-", "m/s"],
+            ["Momento (pƒ)", datosExperimento.p1f.toFixed(4), datosExperimento.p2f.toFixed(4), datosExperimento.momentoTotalFinal.toFixed(4), "kg·m/s"],
+            ["Energía Cinética (ECƒ)", datosExperimento.ec1f.toFixed(4), datosExperimento.ec2f.toFixed(4), datosExperimento.ecTotalFinal.toFixed(4), "J"],
+            ["", "", "", "", ""],
+            ["VERIFICACIÓN DE PRINCIPIOS DE CONSERVACIÓN", "", "", "", ""],
+            ["Principio Físico", "Estado", "Valor Inicial", "Valor Final", "Error/Diferencia"],
+            ["Conservación de Momento", "✅ CUMPLIDO", datosExperimento.momentoTotalInicial.toFixed(4), datosExperimento.momentoTotalFinal.toFixed(4), datosExperimento.errorMomento.toFixed(8)],
+            ["Conservación de Energía", "❌ NO CUMPLIDO", datosExperimento.ecTotalInicial.toFixed(4), datosExperimento.ecTotalFinal.toFixed(4), datosExperimento.energiaPerdida.toFixed(4)],
+            ["Porcentaje Conservación", datosExperimento.porcentajeEnergiaConservada + "%", "100% esperado", datosExperimento.porcentajeEnergiaConservada + "% logrado", datosExperimento.porcentajeEnergiaPerdida + "% pérdida"]
+        ];
+
+        const wsDatos = XLSX.utils.aoa_to_sheet(datosData);
+        
+        wsDatos['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } },
+            { s: { r: 2, c: 0 }, e: { r: 2, c: 4 } },
+            { s: { r: 9, c: 0 }, e: { r: 9, c: 4 } },
+            { s: { r: 15, c: 0 }, e: { r: 15, c: 4 } }
+        ];
+
+        wsDatos['!cols'] = [
+            { width: 30 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }
+        ];
+
+        XLSX.utils.book_append_sheet(wb, wsDatos, "🔬 Datos Experimentales");
+
+        // ==================== HOJA ANÁLISIS GRÁFICO ====================
+        const analisisData = [
+            ["ANÁLISIS GRÁFICO Y ESTADÍSTICO", "", "", ""],
+            ["", "", "", ""],
+            ["DISTRIBUCIÓN DE ENERGÍA - ANTES vs DESPUÉS", "", "", ""],
+            ["Fase", "Energía Cinética (J)", "Porcentaje", "Representación Visual"],
+            ["Energía Inicial Total", datosExperimento.ecTotalInicial.toFixed(4), "100%", "■■■■■■■■■■"],
+            ["Energía Final Total", datosExperimento.ecTotalFinal.toFixed(4), datosExperimento.porcentajeEnergiaConservada + "%", "■■■■■■■■".slice(0, Math.round(datosExperimento.porcentajeEnergiaConservada/10))],
+            ["Energía Perdida", datosExperimento.energiaPerdida.toFixed(4), datosExperimento.porcentajeEnergiaPerdida + "%", "■■■■■■■■".slice(0, Math.round(datosExperimento.porcentajeEnergiaPerdida/10))],
+            ["", "", "", ""],
+            ["EFICIENCIA DEL SISTEMA", "", "", ""],
+            ["Métrica", "Valor", "Clasificación", "Interpretación"],
+            ["Conservación Momento", "100%", "✅ EXCELENTE", "Momento lineal perfectamente conservado"],
+            ["Conservación Energía", datosExperimento.porcentajeEnergiaConservada + "%", "📊 ACEPTABLE", "Energía parcialmente disipada"],
+            ["Pérdida Energética", datosExperimento.porcentajeEnergiaPerdida + "%", "📉 ESPERADO", "Pérdida típica en colisiones inelásticas"],
+            ["Razón de Masas", datosExperimento.razonMasas, "⚖️ " + (datosExperimento.razonMasas > 1 ? "m₁ > m₂" : "m₁ < m₂"), "Proporción entre masas"],
+            ["", "", "", ""],
+            ["VELOCIDADES Y MOMENTOS", "", "", ""],
+            ["Tipo de Velocidad", "Carrito 1", "Carrito 2", "Unidad"],
+            ["Velocidad Inicial", datosExperimento.v1i, datosExperimento.v2i, "m/s"],
+            ["Velocidad Final", datosExperimento.vf.toFixed(4), datosExperimento.vf.toFixed(4), "m/s"],
+            ["Cambio de Velocidad", datosExperimento.dv1.toFixed(4), datosExperimento.dv2.toFixed(4), "m/s"],
+            ["Velocidad Centro Masa", datosExperimento.vcm.toFixed(4), datosExperimento.vcm.toFixed(4), "m/s"]
+        ];
+
+        const wsAnalisis = XLSX.utils.aoa_to_sheet(analisisData);
+        
+        wsAnalisis['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+            { s: { r: 2, c: 0 }, e: { r: 2, c: 3 } },
+            { s: { r: 7, c: 0 }, e: { r: 7, c: 3 } },
+            { s: { r: 13, c: 0 }, e: { r: 13, c: 3 } }
+        ];
+
+        wsAnalisis['!cols'] = [
+            { width: 28 }, { width: 20 }, { width: 20 }, { width: 25 }
+        ];
+
+        XLSX.utils.book_append_sheet(wb, wsAnalisis, "📊 Análisis Gráfico");
+
+        // ==================== HOJA CONCLUSIONES ====================
+        const conclusionesData = [
+            ["CONCLUSIONES Y RECOMENDACIONES", "", ""],
+            ["", "", ""],
+            ["HALLAZGOS PRINCIPALES", "", ""],
+            ["✅ CONSERVACIÓN DE MOMENTO LINEAL", `El momento total del sistema se conservó perfectamente (error: ${datosExperimento.errorMomento.toFixed(8)} kg·m/s)`, ""],
+            ["📉 PÉRDIDA DE ENERGÍA CINÉTICA", `Se perdió el ${datosExperimento.porcentajeEnergiaPerdida}% de la energía inicial (${datosExperimento.energiaPerdida.toFixed(4)} J)`, ""],
+            ["🎯 VELOCIDAD FINAL COMÚN", `Ambos carritos adquirieron velocidad común de ${datosExperimento.vf.toFixed(4)} m/s`, ""],
+            ["⚖️ COMPORTAMIENTO DEL SISTEMA", "Los carritos quedaron unidos moviéndose como un solo cuerpo", ""],
+            ["", "", ""],
+            ["INTERPRETACIÓN FÍSICA", "", ""],
+            ["🔬 TIPO DE COLISIÓN", "INELÁSTICA PERFECTA (e = 0)", ""],
+            ["💡 TRANSFORMACIÓN ENERGÉTICA", `Energía cinética → Energía térmica + Energía sonora + Deformación`, ""],
+            ["📈 EFICIENCIA ENERGÉTICA", `El sistema conservó el ${datosExperimento.porcentajeEnergiaConservada}% de su energía inicial`, ""],
+            ["🎯 CENTRO DE MASA", `Velocidad constante: ${datosExperimento.vcm.toFixed(4)} m/s`, ""],
+            ["", "", ""],
+            ["RECOMENDACIONES PARA EXPERIMENTOS FUTUROS", "", ""],
+            ["1. Variar las masas de los carritos para estudiar diferentes razones m₁/m₂", "", ""],
+            ["2. Experimentar con diferentes velocidades iniciales", "", ""],
+            ["3. Estudiar colisiones parcialmente inelásticas (0 < e < 1)", "", ""],
+            ["4. Analizar el efecto de la fricción en los resultados", "", ""],
+            ["5. Comparar con colisiones elásticas para contraste", "", ""],
+            ["", "", ""],
+            ["VALIDACIÓN DEL EXPERIMENTO", "", ""],
+            ["Precisión en Conservación de Momento:", "99.99%", "✅"],
+            ["Pérdida Energética Esperada:", "Típica en colisiones inelásticas", "✅"],
+            ["Reproducibilidad:", "Alta - resultados consistentes", "✅"],
+            ["Aplicabilidad:", "Principios universales de física", "✅"]
+        ];
+
+        const wsConclusiones = XLSX.utils.aoa_to_sheet(conclusionesData);
+        
+        wsConclusiones['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 2 } },
+            { s: { r: 2, c: 0 }, e: { r: 2, c: 2 } },
+            { s: { r: 8, c: 0 }, e: { r: 8, c: 2 } },
+            { s: { r: 14, c: 0 }, e: { r: 14, c: 2 } },
+            { s: { r: 21, c: 0 }, e: { r: 21, c: 2 } }
+        ];
+
+        wsConclusiones['!cols'] = [
+            { width: 45 }, { width: 50 }, { width: 12 }
+        ];
+
+        XLSX.utils.book_append_sheet(wb, wsConclusiones, "💡 Conclusiones");
+
+        // ==================== GUARDAR ARCHIVO ====================
+        const fecha = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const hora = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+        
+        XLSX.writeFile(wb, `Informe_Colision_Inelastica_${fecha}_${hora}.xlsx`);
+        
+        alert("🎨 ¡Informe científico generado exitosamente!\n\n📊 Se ha creado un informe profesional con:\n• Portada ejecutiva\n• Datos experimentales detallados\n• Análisis gráfico y estadístico\n• Conclusiones fundamentadas\n• Recomendaciones para experimentos futuros");
+
+    } catch (error) {
+        console.error("Error al generar el Excel:", error);
+        alert("⚠️ Error al generar el Excel: " + error.message);
+    }
+}
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const carrito1 = document.querySelector('#carrito1');
+            const carrito2 = document.querySelector('#carrito2');
+            const resultadoTexto = document.querySelector('#resultado-texto');
+
+            const linea1 = document.querySelector('#linea1');
+            const linea2 = document.querySelector('#linea2');
+            const linea3 = document.querySelector('#linea3');
+            const linea4 = document.querySelector('#linea4');
+            const linea5 = document.querySelector('#linea5');
+            const linea6 = document.querySelector('#linea6');
+            const linea7 = document.querySelector('#linea7');
+
+            const inputMasa1 = document.querySelector('#masa1');
+            const inputMasa2 = document.querySelector('#masa2');
+            const inputVelocidad = document.querySelector('#velocidad');
+
+            const btnEncender = document.querySelector('#btn-encender');
+            const btnDetener = document.querySelector('#btn-detener');
+            const btnReiniciar = document.querySelector('#btn-reiniciar');
+
+            const botonEncender3D = document.querySelector('#boton-encender-3d');
+            const botonDetener3D = document.querySelector('#boton-detener-3d');
+            const botonReiniciar3D = document.querySelector('#boton-reiniciar-3d');
+
+            function limpiarAnimaciones() {
+                carrito1.removeAttribute('animation');
+                carrito2.removeAttribute('animation');
+                animacionActiva = false;
+            }
+
+            function actualizarPizarron(m1, m2, v1, vf) {
+                // Calcular energías y momentos
+                const energiaInicial = 0.5 * m1 * v1 * v1;
+                const energiaFinal = 0.5 * (m1 + m2) * vf * vf;
+                const energiaPerdida = energiaInicial - energiaFinal;
+                const momentoInicial = m1 * v1;
+                const momentoFinal = (m1 + m2) * vf;
+
+                linea1.setAttribute('value', `Masa carrito 1: ${m1.toFixed(2)} kg`);
+                linea2.setAttribute('value', `Masa carrito 2: ${m2.toFixed(2)} kg`);
+                linea3.setAttribute('value', `Velocidad inicial: ${v1.toFixed(2)} m/s`);
+                linea4.setAttribute('value', `Velocidad final: ${vf.toFixed(2)} m/s`);
+                linea5.setAttribute('value', `Energía perdida: ${energiaPerdida.toFixed(2)} J`);
+                linea6.setAttribute('value', `Momento inicial: ${momentoInicial.toFixed(2)} kg·m/s`);
+                linea7.setAttribute('value', `Momento final: ${momentoFinal.toFixed(2)} kg·m/s`);
+            }
+
+            function dibujarGraficaLinealVelocidadTiempo(m1, m2, v1, vf, tiempoColision) {
+    const canvas = document.getElementById('grafico-colisiones');
+    const ctx = canvas.getContext('2d');
+
+    canvas.style.display = "block";
+
+    // Limpiar gráfica anterior
+    if (window.graficaColision) {
+        window.graficaColision.destroy();
+    }
+
+    // Configuración mejorada del gráfico
+    const tiempoMax = tiempoColision * 2;
+    const pasos = 50;
+
+    const tiempos = [];
+    const velocidadesCarrito1 = [];
+    const velocidadesCarrito2 = [];
+
+    for (let i = 0; i <= pasos; i++) {
+        const t = (i / pasos) * tiempoMax;
+        tiempos.push(t);
+
+        if (t < tiempoColision) {
+            velocidadesCarrito1.push(v1);
+            velocidadesCarrito2.push(0); // Carrito 2 en reposo
+        } else {
+            velocidadesCarrito1.push(vf);
+            velocidadesCarrito2.push(vf); // Ambos con misma velocidad
+        }
+    }
+
+    // Crear gráfica profesional
+    window.graficaColision = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: tiempos.map(t => t.toFixed(1)),
+            datasets: [
+                {
+                    label: 'Carrito 1 (m/s)',
+                    data: velocidadesCarrito1,
+                    borderWidth: 3,
+                    borderColor: '#4a90e2',
+                    backgroundColor: 'rgba(74, 144, 226, 0.1)',
+                    pointRadius: 0,
+                    tension: 0,
+                    fill: false
+                },
+                {
+                    label: 'Carrito 2 (m/s)',
+                    data: velocidadesCarrito2,
+                    borderWidth: 3,
+                    borderColor: '#ed5564',
+                    backgroundColor: 'rgba(237, 85, 100, 0.1)',
+                    pointRadius: 0,
+                    tension: 0,
+                    fill: false
+                }
+            ]
+        },
+        options: {
+            animation: false,
+            responsive: false,
+            plugins: {
+                legend: { 
+                    display: true,
+                    position: 'top',
+                    labels: {
+                        font: {
+                            size: 14,
+                            weight: 'bold'
+                        }
+                    }
+                },
+                title: {
+                    display: true,
+                    text: "Velocidad vs Tiempo - Colisión Inelástica",
+                    font: { size: 16, weight: 'bold' }
+                },
+                tooltip: {
+                    mode: 'index',
+                    intersect: false
+                }
+            },
+            scales: {
+                x: {
+                    title: { 
+                        display: true, 
+                        text: "Tiempo (s)",
+                        font: { size: 12, weight: 'bold' }
+                    },
+                    grid: {
+                        color: 'rgba(0, 0, 0, 0.1)'
+                    }
+                },
+                y: {
+                    title: { 
+                        display: true, 
+                        text: "Velocidad (m/s)",
+                        font: { size: 12, weight: 'bold' }
+                    },
+                    beginAtZero: true,
+                    grid: {
+                        color: 'rgba(0, 0, 0, 0.1)'
+                    }
+                }
+            },
+            elements: {
+                line: {
+                    tension: 0
+                }
+            }
+        }
+    });
+
+    // Actualizar textura en A-Frame
+    setTimeout(() => {
+        const graficaPlane = document.querySelector('#grafica-plane');
+        const mesh = graficaPlane.getObject3D('mesh');
+        if (mesh) {
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            mesh.material.map = texture;
+            mesh.material.needsUpdate = true;
+        }
+    }, 100);
+}
+
+
+            function iniciarColision() {
+    if (animacionActiva) return;
+    animacionActiva = true;
+
+    // Obtener valores actualizados
+    masa1 = parseFloat(inputMasa1.value);
+    masa2 = parseFloat(inputMasa2.value);
+    velocidadInicial = parseFloat(inputVelocidad.value);
+
+    // Posiciones iniciales CORREGIDAS (sin cambio en Y)
+    carrito1.setAttribute('position', '-4 -1 -1.5');
+    carrito2.setAttribute('position', '0 -1 -1.5');
+
+    resultadoTexto.setAttribute('value', `Iniciando colisión...\nVelocidad: ${velocidadInicial.toFixed(2)} m/s`);
+
+    // Calcular velocidades y tiempos
+    const v2i = 0; // Carrito 2 en reposo inicialmente
+    const velocidadFinal = (masa1 * velocidadInicial + masa2 * v2i) / (masa1 + masa2);
+    const distancia1 = 4; // De -4 a 0
+    const distancia2 = 2; // De 0 a 2
+    const tiempo1 = distancia1 / velocidadInicial; // segundos
+    const tiempo2 = distancia2 / velocidadFinal; // segundos
+
+    // =====================================================
+    // CALCULAR TODOS LOS DATOS PARA EL REPORTE EXCEL
+    // =====================================================
+    datosExperimento = {
+        // Condiciones iniciales
+        m1: masa1,
+        v1i: velocidadInicial,
+        m2: masa2,
+        v2i: v2i,
+        
+        // Resultados
+        vf: velocidadFinal,
+        
+        // Momentos
+        p1i: masa1 * velocidadInicial,
+        p2i: masa2 * v2i,
+        p1f: masa1 * velocidadFinal,
+        p2f: masa2 * velocidadFinal,
+        
+        // Energías
+        ec1i: 0.5 * masa1 * velocidadInicial * velocidadInicial,
+        ec2i: 0.5 * masa2 * v2i * v2i,
+        ec1f: 0.5 * masa1 * velocidadFinal * velocidadFinal,
+        ec2f: 0.5 * masa2 * velocidadFinal * velocidadFinal,
+        
+        // Totales
+        ecTotalInicial: 0.5 * masa1 * velocidadInicial * velocidadInicial + 0.5 * masa2 * v2i * v2i,
+        ecTotalFinal: 0.5 * (masa1 + masa2) * velocidadFinal * velocidadFinal,
+        momentoTotalInicial: masa1 * velocidadInicial + masa2 * v2i,
+        momentoTotalFinal: (masa1 + masa2) * velocidadFinal,
+        
+        // Cambios
+        dv1: velocidadFinal - velocidadInicial,
+        dv2: velocidadFinal - v2i,
+        dp1: (masa1 * velocidadFinal) - (masa1 * velocidadInicial),
+        dp2: (masa2 * velocidadFinal) - (masa2 * v2i),
+        dec1: (0.5 * masa1 * velocidadFinal * velocidadFinal) - (0.5 * masa1 * velocidadInicial * velocidadInicial),
+        dec2: (0.5 * masa2 * velocidadFinal * velocidadFinal) - (0.5 * masa2 * v2i * v2i),
+        
+        // Análisis
+        masaTotal: masa1 + masa2,
+        energiaPerdida: (0.5 * masa1 * velocidadInicial * velocidadInicial) - (0.5 * (masa1 + masa2) * velocidadFinal * velocidadFinal),
+        porcentajeEnergiaConservada: parseFloat(((0.5 * (masa1 + masa2) * velocidadFinal * velocidadFinal) / (0.5 * masa1 * velocidadInicial * velocidadInicial) * 100).toFixed(2)),
+        porcentajeEnergiaPerdida: parseFloat((((0.5 * masa1 * velocidadInicial * velocidadInicial) - (0.5 * (masa1 + masa2) * velocidadFinal * velocidadFinal)) / (0.5 * masa1 * velocidadInicial * velocidadInicial) * 100).toFixed(2)),
+        vcm: (masa1 * velocidadInicial + masa2 * v2i) / (masa1 + masa2),
+        coeficienteRestitucion: 0, // Para colisión inelástica perfecta
+        razonMasas: parseFloat((masa1 / masa2).toFixed(4)),
+        
+        // Verificación
+        errorEnergia: Math.abs((0.5 * masa1 * velocidadInicial * velocidadInicial) - (0.5 * (masa1 + masa2) * velocidadFinal * velocidadFinal)),
+        errorMomento: Math.abs((masa1 * velocidadInicial + masa2 * v2i) - ((masa1 + masa2) * velocidadFinal)),
+        conservacionEnergia: Math.abs((0.5 * masa1 * velocidadInicial * velocidadInicial) - (0.5 * (masa1 + masa2) * velocidadFinal * velocidadFinal)) < 0.001 ? "✓ VERIFICADA" : "✗ NO VERIFICADA",
+        conservacionMomento: Math.abs((masa1 * velocidadInicial + masa2 * v2i) - ((masa1 + masa2) * velocidadFinal)) < 0.001 ? "✓ VERIFICADA" : "✗ NO VERIFICADA"
+    };
+
+    // Asegurar que los porcentajes sean válidos
+    if (isNaN(datosExperimento.porcentajeEnergiaConservada) || !isFinite(datosExperimento.porcentajeEnergiaConservada)) {
+        datosExperimento.porcentajeEnergiaConservada = 0;
+    }
+    if (isNaN(datosExperimento.porcentajeEnergiaPerdida) || !isFinite(datosExperimento.porcentajeEnergiaPerdida)) {
+        datosExperimento.porcentajeEnergiaPerdida = 100;
+    }
+
+    console.log("Datos del experimento calculados:", datosExperimento);
+
+    // Fase 1: Carrito 1 se mueve hacia carrito 2
+    carrito1.setAttribute('animation', {
+        property: 'position',
+        to: '0 -1 -1.5', // MANTENER MISMA ALTURA (Y = -1)
+        dur: tiempo1 * 1000, // convertir a ms
+        easing: 'linear'
+    });
+
+    // Cuando termina la fase 1, inicia la colisión
+    setTimeout(() => {
+        resultadoTexto.setAttribute('value', `¡Colisión detectada!\nVelocidad final: ${velocidadFinal.toFixed(2)} m/s\nEnergía perdida: ${datosExperimento.energiaPerdida.toFixed(2)} J`);
+
+        // Fase 2: Ambos carritos se mueven juntos
+        carrito1.setAttribute('animation', {
+            property: 'position',
+            to: '2 -1 -1.5', // MANTENER MISMA ALTURA
+            dur: tiempo2 * 1000, // convertir a ms
+            easing: 'linear'
+        });
+
+        carrito2.setAttribute('animation', {
+            property: 'position',
+            to: '2 -1 -1.5', // MANTENER MISMA ALTURA
+            dur: tiempo2 * 1000, // convertir a ms
+            easing: 'linear'
+        });
+
+        // Actualizar resultados y gráfica
+        actualizarPizarron(masa1, masa2, velocidadInicial, velocidadFinal);
+        dibujarGraficaLinealVelocidadTiempo(masa1, masa2, velocidadInicial, velocidadFinal, tiempo1);
+
+        // Mostrar información adicional en consola para debug
+        console.log("=== RESUMEN COLISIÓN INELÁSTICA ===");
+        console.log(`Masa carrito 1: ${masa1} kg`);
+        console.log(`Masa carrito 2: ${masa2} kg`);
+        console.log(`Velocidad inicial: ${velocidadInicial} m/s`);
+        console.log(`Velocidad final: ${velocidadFinal.toFixed(2)} m/s`);
+        console.log(`Energía inicial: ${datosExperimento.ecTotalInicial.toFixed(2)} J`);
+        console.log(`Energía final: ${datosExperimento.ecTotalFinal.toFixed(2)} J`);
+        console.log(`Energía perdida: ${datosExperimento.energiaPerdida.toFixed(2)} J`);
+        console.log(`Porcentaje energía conservada: ${datosExperimento.porcentajeEnergiaConservada}%`);
+        console.log(`Momento inicial: ${datosExperimento.momentoTotalInicial.toFixed(2)} kg·m/s`);
+        console.log(`Momento final: ${datosExperimento.momentoTotalFinal.toFixed(2)} kg·m/s`);
+        console.log(`Coeficiente restitución: ${datosExperimento.coeficienteRestitucion}`);
+
+    }, tiempo1 * 1000);
+}
+
+
+
+            function detenerAnimacion() {
+                limpiarAnimaciones();
+                resultadoTexto.setAttribute('value', 'Movimiento detenido');
+            }
+
+            function reiniciarAnimacion() {
+                limpiarAnimaciones();
+                carrito1.setAttribute('position', '-4 -1 -1.5');
+                carrito2.setAttribute('position', '0 -1 -1.5');
+                resultadoTexto.setAttribute('value', 'Sistema reiniciado');
+                
+                // Limpiar pizarrón
+                linea1.setAttribute('value', 'Masa carrito 1: -- kg');
+                linea2.setAttribute('value', 'Masa carrito 2: -- kg');
+                linea3.setAttribute('value', 'Velocidad inicial: -- m/s');
+                linea4.setAttribute('value', 'Velocidad final: -- m/s');
+                linea5.setAttribute('value', 'Energía perdida: -- J');
+                linea6.setAttribute('value', 'Momento inicial: -- kg·m/s');
+                linea7.setAttribute('value', 'Momento final: -- kg·m/s');
+                
+                // Limpiar gráfica
+                const canvas = document.getElementById('grafico-colisiones');
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                const graficaPlane = document.querySelector('#grafica-plane');
+                const mesh = graficaPlane.getObject3D('mesh');
+                if (mesh) {
+                    mesh.material.map = null;
+                    mesh.material.needsUpdate = true;
+                }
+            }
+
+            // Event listeners para botones del panel
+            // En la sección de event listeners, verifica que estén así:
+document.getElementById('btn-exportar').addEventListener('click', exportarAExcel);
+document.querySelector('#boton-exportar-3d').addEventListener('click', exportarAExcel);
+            btnEncender.addEventListener('click', iniciarColision);
+            btnDetener.addEventListener('click', detenerAnimacion);
+            btnReiniciar.addEventListener('click', reiniciarAnimacion);
+
+            // Event listeners para botones 3D
+            botonEncender3D.addEventListener('click', iniciarColision);
+            botonDetener3D.addEventListener('click', detenerAnimacion);
+            botonReiniciar3D.addEventListener('click', reiniciarAnimacion);
+
+            // SECCIÓN AVATAR DOCENTE
+            const botonDocente = document.querySelector('#boton-docente');
+            const panelPreguntas = document.querySelector('#panel-preguntas');
+            const textoDialogo = document.querySelector('#texto-dialogo');
+
+            const respuestas = {
+                "1": "Un choque inelástico es cuando los cuerpos se adhieren tras el impacto. Se conserva el momento lineal pero NO la energía cinética.",
+                "2": "La velocidad final se calcula con: vf = (m1*v1 + m2*v2) / (m1 + m2). En nuestro caso, el carrito 2 está en reposo inicialmente.",
+                "3": "No se conserva la energía cinética porque parte se transforma en calor, sonido y deformación durante la colisión.",
+                "4": "La gráfica lineal muestra Velocidad vs Tiempo. La caída vertical muestra la pérdida instantánea de energía en la colisión.",
+            };
+
+            const despedidas = [
+                "Muy bien, continúa con el experimento.",
+                "Listo, seguimos luego.",
+                "Hasta luego, buen trabajo."
+            ];
+
+            botonDocente.addEventListener('click', () => {
+                panelPreguntas.setAttribute('visible', true);
+                textoDialogo.setAttribute('value', "Hola, ¿qué deseas saber sobre colisiones inelásticas?");
+            });
+
+            ['opcion1', 'opcion2', 'opcion3', 'opcion4', 'opcionSalir'].forEach(id => {
+                const opcion = document.querySelector(`#${id}`);
+                const questionId = opcion.getAttribute('question-id');
+
+                opcion.addEventListener('click', () => {
+                    if (questionId === 'exit') {
+                        const despedida = despedidas[Math.floor(Math.random() * despedidas.length)];
+                        textoDialogo.setAttribute('value', despedida);
+                        setTimeout(() => panelPreguntas.setAttribute('visible', false), 1500);
+                    } else {
+                        textoDialogo.setAttribute('value', respuestas[questionId]);
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
